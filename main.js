@@ -12,6 +12,8 @@ import { createAudio } from './src/audio.js';
 import { createHud } from './src/hud.js';
 import { createInput } from './src/input.js';
 import { meme } from './src/memes.js';
+import { createSignal } from './src/signal.js';
+import { adLink } from './src/ads.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -49,7 +51,8 @@ const toto = createToto();
 scene.add(toto.group);
 const audio = createAudio();
 const hud = createHud();
-const spawner = createSpawner(scene);
+const signal = createSignal();
+const spawner = createSpawner(scene, signal);
 const input = createInput(() => honk());
 
 const musicButton = document.getElementById('music');
@@ -63,6 +66,65 @@ window.addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat) 
 document.getElementById('song').addEventListener('change', (e) => {
   if (e.target.files[0]) audio.setOwnSong(e.target.files[0]);
 });
+
+// Tapping the billboard or the button opens the advertiser in a new tab.
+const STOP_Z = -16;   // where the gantry rests while the Toto waits
+const RED_SECONDS = 8;
+const adCard = document.getElementById('ad-card');
+const raycaster = new THREE.Raycaster();
+const openAd = () => {
+  const url = signal.ad() && adLink(signal.ad());
+  if (url) window.open(url, '_blank', 'noopener,noreferrer');
+};
+const boardHit = (e) => {
+  raycaster.setFromCamera(new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, 1 - (e.clientY / window.innerHeight) * 2), camera);
+  return raycaster.intersectObject(signal.board).length > 0;
+};
+canvas.addEventListener('click', (e) => { if (game.waiting && boardHit(e)) openAd(); });
+canvas.addEventListener('pointermove', (e) => { canvas.style.cursor = game.waiting && boardHit(e) ? 'pointer' : ''; });
+document.getElementById('ad-open').addEventListener('click', (e) => { e.currentTarget.blur(); openAd(); });
+document.getElementById('ad-go').addEventListener('click', (e) => { e.currentTarget.blur(); game.redLeft = 0; });
+
+function setWaiting(on) {
+  game.waiting = on;
+  document.body.classList.toggle('at-signal', on);
+  adCard.hidden = !on;
+  canvas.style.cursor = '';
+  if (!on) return;
+  input.clear();
+  const ad = signal.ad();
+  document.getElementById('ad-title').textContent = ad.title;
+  document.getElementById('ad-note').textContent = ad.affiliate ? 'Affiliate link: we may earn a commission' : ad.offer;
+  document.getElementById('ad-open').textContent = ad.maps ? '📍 Open location' : 'Visit ↗';
+  document.getElementById('ad-open').hidden = !adLink(ad);
+}
+
+// Returns how far the road may move this frame, braking smoothly for a red light.
+function driveSignal(dt) {
+  const item = spawner.signalItem();
+  let distance = game.speed * dt;
+  if (!item || item.passed) return distance;
+  const remaining = STOP_Z - item.mesh.position.z;
+  signal.setLight(remaining > 60 ? 'green' : remaining > 30 ? 'yellow' : 'red');
+  if (remaining > 30) return distance;
+  game.grace = Math.max(game.grace, 0.5); // no bumps while braking or waiting
+  game.speed = Math.min(game.speed, Math.sqrt(Math.max(0, remaining) * 14) + 0.5);
+  distance = Math.min(game.speed * dt, Math.max(0, remaining));
+  if (remaining > 0.05) return distance;
+  game.speed = 0;
+  if (!game.waiting) {
+    game.redLeft = RED_SECONDS;
+    setWaiting(true);
+  }
+  game.redLeft -= dt;
+  document.getElementById('ad-go').textContent = `Go (${Math.max(0, Math.ceil(game.redLeft))})`;
+  if (game.redLeft <= 0) {
+    item.passed = true;
+    signal.setLight('green');
+    setWaiting(false);
+  }
+  return 0;
+}
 
 let game;
 function newGame() {
@@ -80,7 +142,11 @@ function newGame() {
     hornCooldown: 0,
     tilt: createTiltState(),
     warned: 0,
+    waiting: false,
+    redLeft: 0,
   };
+  document.body.classList.remove('at-signal');
+  adCard.hidden = true;
 }
 newGame();
 
@@ -164,8 +230,8 @@ function handleEvent(ev) {
 }
 
 function update(dt) {
-  const steer = input.steer();
-  game.boost = Math.max(0, game.boost - dt);
+  const steer = game.speed < 3 ? 0 : input.steer(); // no sliding while stopped
+  if (!game.waiting) game.boost = Math.max(0, game.boost - dt);
   game.grace = Math.max(0, game.grace - dt);
   game.hornCooldown = Math.max(0, game.hornCooldown - dt);
 
@@ -192,9 +258,9 @@ function update(dt) {
     hud.toast(meme('tilt'));
   }
 
-  const distance = game.speed * dt;
+  const distance = driveSignal(dt);
   world.update(distance);
-  for (const ev of spawner.update(dt, distance, game.x, game.passengers)) handleEvent(ev);
+  for (const ev of spawner.update(game.waiting ? 0 : dt, distance, game.x, game.passengers)) handleEvent(ev);
 
   toto.group.position.x = game.x;
   toto.animate(dt, distance, game.tilt.angle, game.vx, game.boost > 0);
@@ -239,4 +305,4 @@ renderer.setAnimationLoop((now) => {
 
 document.addEventListener('visibilitychange', () => { last = performance.now(); input.clear(); audio.setHidden(document.hidden); });
 
-if (import.meta.env?.DEV) window.__toto = { get game() { return game; }, spawner, handleEvent, renderer };
+if (import.meta.env?.DEV) window.__toto = { get game() { return game; }, spawner, handleEvent, renderer, signal, camera };

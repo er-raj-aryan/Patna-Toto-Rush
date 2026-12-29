@@ -16,6 +16,13 @@ Needs Node 20.19+ or 22.12+. To play on a phone on the same Wi-Fi: `npm run dev 
 
 - Music: M or the music button. The start screen can play an audio file from your device instead.
 
+## Ads at traffic lights
+A signal appears about every 40 seconds. The Toto stops for 8 seconds under a billboard; tapping the board or the button opens the advertiser in a new tab. Edit `src/ads.js` and put media in `public/ads/`. Samples use made-up names and example.com links.
+
+- Host media with the game. Files from another site need CORS headers or they will not show.
+- Videos play muted and loop. MP4 (H.264) works most widely.
+- Clicks and views are not counted yet; add analytics before billing anyone.
+
 ## Look and sound
 - Bloom, soft shadows, sunset-sky reflections and rippling water. These switch off if the frame rate stays low.
 - The built-in tune and its Bhojpuri lyrics are original (`src/audio.js`). Lyrics show on screen; there is no singing voice.

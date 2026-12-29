@@ -44,6 +44,15 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; box-
 .keys { font-size: 13px; opacity: .75; }
 #start { font-size: 18px; font-weight: 700; padding: 12px 28px; border: 0; border-radius: 30px; background: #ff8a3d; color: #1c1233; cursor: pointer; }
 
+#ad-card { bottom: 108px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; width: max-content; max-width: 94vw; }
+#ad-card button { font: inherit; font-weight: 700; font-size: 13px; border: 0; border-radius: 20px; padding: 9px 14px; background: #ffc41f; color: #1c1233; cursor: pointer; white-space: nowrap; }
+#ad-card #ad-go { background: rgba(255,255,255,.18); color: #fff; }
+.ad-tag { font-size: 10px; font-weight: 800; border: 1px solid #ffc41f; color: #ffc41f; border-radius: 4px; padding: 1px 4px; }
+#ad-title { font-weight: 700; font-size: 14px; }
+#ad-note { font-size: 11px; opacity: .8; }
+.at-signal #next-drop, .at-signal #lyric, .at-signal #touch { visibility: hidden; }
+.at-signal #toast { top: 52%; }
+
 @media (max-height: 500px) {
   #touch { inset: auto 0 76px 0; }
   .card { padding: 14px; }
@@ -54,4 +63,7 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; box-
   #tilt-panel { left: auto; right: 12px; transform: none; width: 58vw; }
   #lyric { bottom: 88px; font-size: 15px; }
   #toast { top: 140px; }
+}
+@media (max-width: 600px) {
+  #ad-card { flex-wrap: wrap; justify-content: center; width: 92vw; }
 }

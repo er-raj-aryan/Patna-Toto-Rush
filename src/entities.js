@@ -113,7 +113,7 @@ function makeBoost() {
   return { mesh: g, type: 'boost', halfX: 0.8, halfZ: 0.8 };
 }
 
-export function createSpawner(scene) {
+export function createSpawner(scene, signal) {
   let items = [];
   let timers, dropIndex, time;
 
@@ -126,6 +126,7 @@ export function createSpawner(scene) {
 
   function remove(item) {
     scene.remove(item.mesh);
+    if (item.mesh.userData.keep) return signal.stop();
     // Canvas textures and per-item planes are the only unshared GPU resources.
     item.mesh.traverse((o) => {
       if (o.material?.map) { o.material.map.dispose(); o.material.dispose(); o.geometry.dispose(); }
@@ -135,7 +136,7 @@ export function createSpawner(scene) {
   function reset() {
     items.forEach(remove);
     items = [];
-    timers = { stop: 0, hit: 4, drop: 13, boost: 9 }; // seconds until next spawn
+    timers = { stop: 0, hit: 4, drop: 13, boost: 9, signal: 20 }; // seconds until next spawn
     dropIndex = 0;
     time = 0;
     add(makeStop(), 0, -35);
@@ -145,7 +146,16 @@ export function createSpawner(scene) {
   const crowded = () => items.some((i) => Math.abs(i.mesh.position.z - SPAWN_Z) < 14);
 
   function spawn() {
-    if (timers.drop <= 0) {
+    // Keep landmark arches from standing in front of the billboard.
+    const dropNear = items.some((i) => i.type === 'drop' && i.mesh.position.z < -115);
+    if (timers.signal <= 0 && !dropNear && !items.some((i) => i.type === 'signal')) {
+      if (crowded()) return;
+      signal.next();
+      signal.setLight('green');
+      add({ mesh: signal.mesh, type: 'signal', halfX: -10, halfZ: 0 }, 0);
+      timers.signal = 40;
+      timers.drop = Math.max(timers.drop, 3);
+    } else if (timers.drop <= 0) {
       if (crowded()) return;
       add(makeDrop(STOP_NAMES[dropIndex++ % STOP_NAMES.length]), 0);
       timers.drop = 17;
@@ -175,6 +185,8 @@ export function createSpawner(scene) {
 
   return {
     reset,
+    signalItem: () => items.find((i) => i.type === 'signal'),
+    forceSignal() { timers.signal = 0; },
     update(dt, distance, playerX) {
       time += dt;
       for (const k in timers) timers[k] -= dt;
