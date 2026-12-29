@@ -1,0 +1,242 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { CONFIG, STOP_NAMES } from './src/config.js';
+import { createTiltState, stepTilt } from './src/physics.js';
+import { createToto } from './src/toto.js';
+import { createWorld } from './src/world.js';
+import { createSpawner } from './src/entities.js';
+import { createAudio } from './src/audio.js';
+import { createHud } from './src/hud.js';
+import { createInput } from './src/input.js';
+import { meme } from './src/memes.js';
+
+const canvas = document.getElementById('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.88;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 600);
+
+// Bloom makes lamps and diyas glow. MSAA keeps edges smooth through the composer.
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType }));
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.45, 1.0));
+composer.addPass(new OutputPass());
+let fancy = true;
+
+function resize() {
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  // Widen the view on tall phone screens so all three lanes stay visible.
+  camera.fov = camera.aspect < 0.8 ? 78 : 62;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+const world = createWorld(scene, renderer);
+const toto = createToto();
+scene.add(toto.group);
+const audio = createAudio();
+const hud = createHud();
+const spawner = createSpawner(scene);
+const input = createInput(() => honk());
+
+const musicButton = document.getElementById('music');
+function toggleMusic() {
+  const on = audio.toggleMusic();
+  musicButton.textContent = on ? '🎵 Music on' : '🔇 Music off';
+  musicButton.setAttribute('aria-pressed', String(on));
+}
+musicButton.addEventListener('click', () => { toggleMusic(); musicButton.blur(); });
+window.addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat) toggleMusic(); });
+document.getElementById('song').addEventListener('change', (e) => {
+  if (e.target.files[0]) audio.setOwnSong(e.target.files[0]);
+});
+
+let game;
+function newGame() {
+  spawner.reset();
+  toto.setPassengers(0);
+  game = {
+    running: false,
+    x: 0, vx: 0,
+    speed: CONFIG.baseSpeed,
+    passengers: 0,
+    score: 0,   // banked rupees
+    fare: 0,    // at risk until dropped off
+    boost: 0,
+    grace: 0,   // short invulnerability after a bump
+    hornCooldown: 0,
+    tilt: createTiltState(),
+    warned: 0,
+  };
+}
+newGame();
+
+let best = 0;
+try { best = Number(localStorage.getItem('toto-best')) || 0; } catch { /* storage unavailable */ }
+hud.setBest(best);
+
+hud.onStart(() => {
+  audio.start();
+  newGame();
+  input.clear();
+  game.running = true;
+  hud.showGame();
+});
+
+function honk() {
+  if (!game.running || game.hornCooldown > 0) return;
+  game.hornCooldown = 0.8;
+  audio.horn();
+  spawner.pushAway(game.x);
+}
+
+function gameOver(reason) {
+  game.running = false;
+  audio.stopEngine();
+  audio.stopMusic();
+  audio.crash();
+  if (game.score > best) {
+    best = game.score;
+    try { localStorage.setItem('toto-best', String(best)); } catch { /* ignore */ }
+  }
+  hud.showGameOver(reason, game.score, game.fare, best, meme('flip'));
+}
+
+function handleEvent(ev) {
+  if (ev.type === 'stop') {
+    const space = CONFIG.maxPassengers - game.passengers;
+    const taken = Math.min(space, ev.count);
+    if (taken === 0) return hud.toast(meme('full'));
+    for (let i = 0; i < taken; i++) {
+      game.passengers++;
+      game.fare += CONFIG.farePerRider * (1 + game.passengers); // multiplier +1x per rider
+    }
+    toto.setPassengers(game.passengers);
+    audio.pickup();
+    hud.toast(meme(game.passengers === CONFIG.maxPassengers ? 'full' : 'pickup'), `+${taken} sawari`);
+  } else if (ev.type === 'drop') {
+    if (!game.passengers) return;
+    const earned = game.fare;
+    game.score += earned;
+    game.fare = 0;
+    game.passengers = 0;
+    toto.setPassengers(0);
+    audio.coin();
+    hud.toast(meme('drop'), `${ev.name}: +₹${earned}`);
+  } else if (ev.type === 'boost') {
+    game.boost = CONFIG.boostSeconds;
+    audio.boost();
+    hud.toast(meme('boost'));
+  } else if (ev.type === 'hit') {
+    if (game.boost > 0 || game.grace > 0) return;
+    if (ev.kind === 'barricade') {
+      if (game.passengers <= CONFIG.barricadeLimit) return hud.toast(meme('wave'));
+      const fine = Math.ceil(game.fare / 2);
+      game.fare -= fine;
+      game.speed *= 0.35;
+      game.grace = 1.5;
+      audio.crash();
+      hud.toast(meme('challan'), `-₹${fine}`);
+    } else {
+      // Autos and cows jolt the Toto: lose speed and get a shove that can tip a heavy load.
+      const dir = game.x >= ev.x ? 1 : -1;
+      game.tilt.velocity += dir * (0.35 + game.passengers * 0.2);
+      game.vx = dir * 4;
+      game.speed *= 0.4;
+      game.grace = 1.2;
+      audio.crash();
+      hud.toast(meme(ev.kind));
+    }
+  }
+}
+
+function update(dt) {
+  const steer = input.steer();
+  game.boost = Math.max(0, game.boost - dt);
+  game.grace = Math.max(0, game.grace - dt);
+  game.hornCooldown = Math.max(0, game.hornCooldown - dt);
+
+  const load = game.passengers / CONFIG.maxPassengers;
+  const target = game.boost > 0 ? CONFIG.boostSpeed : CONFIG.baseSpeed - load * CONFIG.loadSlowdown;
+  game.speed += (target - game.speed) * Math.min(1, dt * 1.2);
+
+  // Heavier Toto answers the steering more slowly.
+  const response = CONFIG.steerResponse * (1 - load * 0.35);
+  game.vx += (steer * CONFIG.steerSpeed - game.vx) * Math.min(1, dt * response);
+  game.x += game.vx * dt;
+  if (Math.abs(game.x) > CONFIG.roadLimit) {
+    game.x = Math.sign(game.x) * CONFIG.roadLimit;
+    game.vx = 0;
+  }
+
+  const atEdge = Math.abs(game.x) >= CONFIG.roadLimit && Math.sign(steer) === Math.sign(game.x);
+  stepTilt(game.tilt, atEdge ? 0 : steer, game.passengers, dt, game.boost > 0);
+  if (game.tilt.flipped) return gameOver('The Toto flipped!');
+
+  game.warned = Math.max(0, game.warned - dt);
+  if (Math.abs(game.tilt.angle) > CONFIG.flipAngle * 0.75 && !game.warned) {
+    game.warned = 4;
+    hud.toast(meme('tilt'));
+  }
+
+  const distance = game.speed * dt;
+  world.update(distance);
+  for (const ev of spawner.update(dt, distance, game.x, game.passengers)) handleEvent(ev);
+
+  toto.group.position.x = game.x;
+  toto.animate(dt, distance, game.tilt.angle, game.vx, game.boost > 0);
+  audio.engine(game.speed / CONFIG.boostSpeed);
+  hud.update(game, spawner.nextDrop(), audio.lyric());
+}
+
+let flip = 0;
+let slow = 0, frames = 0;
+// Weak phones: if frames stay slow, drop bloom and shadows once.
+function watchFrameRate(dt) {
+  if (!fancy || !game.running) return;
+  frames++;
+  if (dt > 1 / 35) slow++;
+  if (frames < 180) return;
+  if (slow > 120) {
+    fancy = false;
+    world.sun.castShadow = false;
+    renderer.setPixelRatio(1);
+    resize();
+  }
+  frames = slow = 0;
+}
+let last = performance.now();
+renderer.setAnimationLoop((now) => {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (game.running) {
+    flip = 0;
+    update(dt);
+  } else if (game.tilt.flipped) {
+    flip = Math.min(1, flip + dt * 2);
+    const side = Math.sign(game.tilt.angle);
+    toto.animate(dt, 0, game.tilt.angle + side * flip * (Math.PI / 2 - Math.abs(game.tilt.angle)), 0, false);
+  }
+  world.animate(now / 1000);
+  camera.position.set(game.x * 0.55, 4.6, 8.4);
+  camera.lookAt(game.x * 0.7, 1.3, -8);
+  watchFrameRate(dt);
+  if (fancy) composer.render(); else renderer.render(scene, camera);
+});
+
+document.addEventListener('visibilitychange', () => { last = performance.now(); input.clear(); audio.setHidden(document.hidden); });
+
+if (import.meta.env?.DEV) window.__toto = { get game() { return game; }, spawner, handleEvent, renderer };
