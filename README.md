@@ -12,12 +12,29 @@ Needs Node 20.19+ or 22.12+. To play on a phone on the same Wi-Fi: `npm run dev 
 ## Controls
 - Steer: Left/Right arrows or A/D, or the on-screen buttons
 - Horn: Space or the horn button (shoves autos and cows ahead of you)
-- Up/Down and W/S do nothing: the Toto accelerates by itself
+- Up/Down or W/S: accelerate and brake (the Toto also cruises by itself)
 
 - Music: M or the music button. The start screen can play an audio file from your device instead.
 
+## Race, characters and voices
+- A shift lasts 3 minutes. Most banked rupees wins; riders still on board at the end do not count.
+- Up/W accelerates, Down/S brakes.
+- Rangdar takes up to ₹60 if you drive into him. Kinnar didi takes ₹11 and gives a 10 second no-flip blessing.
+- Lines are in `src/memes.js` and do not repeat until a whole set has played.
+- The Chief Minister board reads Wikidata (`src/official.js`).
+
+## Graphics
+Displacement rock bank, clearcoat paint, contact shadows, wet road (roughness map), planar water reflection, tyre spray, headlight beams, depth of field and warm grading. The sky is HDR and generated in code; to use a photographed one see `HDRI` in `main.js`. Beams and contact shadows are lightweight imitations, not true volumetrics or ambient occlusion. Slow devices switch to a simpler renderer.
+
+## Night Marine Drive
+Two carriageways, planted median, tricolour poles, riverside park with stalls, and the elevated river road, modelled by hand from reference photos (no photos are used as textures).
+
+- ₹ coins: +₹2 each. Near misses: +₹5, growing to +₹25 on a streak; a hit resets it.
+- Fireworks on every drop.
+- Bumping a rival plays a cartoon sound; set `BUMP_SOUND` in `src/audio.js` to use your own clip.
+
 ## Ads at traffic lights
-A signal appears about every 40 seconds. The Toto stops for 8 seconds under a billboard; tapping the board or the button opens the advertiser in a new tab. Edit `src/ads.js` and put media in `public/ads/`. Samples use made-up names and example.com links.
+A signal appears at most twice in a shift. The Toto stops for 8 seconds under a billboard; tapping the board or the button opens the advertiser in a new tab. Edit `src/ads.js` and put media in `public/ads/`. Samples use made-up names and example.com links.
 
 - Host media with the game. Files from another site need CORS headers or they will not show.
 - Videos play muted and loop. MP4 (H.264) works most widely.

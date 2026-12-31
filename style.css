@@ -53,6 +53,15 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; box-
 .at-signal #next-drop, .at-signal #lyric, .at-signal #touch { visibility: hidden; }
 .at-signal #toast { top: 52%; }
 
+#race { top: 108px; left: 12px; white-space: pre; font-size: 12px; line-height: 1.6; }
+#touch #btn-brake, #touch #btn-gas { position: absolute; bottom: 94px; width: 64px; height: 64px; font-size: 24px; }
+#touch #btn-brake { left: 22px; }
+#touch #btn-gas { right: 22px; }
+#overlay.start { background: linear-gradient(rgba(16,8,34,.15), rgba(16,8,34,.75)), url('/poster.jpg') center / cover; }
+.start .card { background: rgba(28,17,54,.55); backdrop-filter: blur(3px); border: 0; max-width: 560px; }
+.start .card h1 { font-size: clamp(32px, 8vw, 58px); text-shadow: 0 4px 16px #000; }
+.start #start { font-size: 26px; padding: 18px 46px; box-shadow: 0 0 34px rgba(255,138,61,.8); }
+
 @media (max-height: 500px) {
   #touch { inset: auto 0 76px 0; }
   .card { padding: 14px; }
@@ -67,3 +76,12 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; box-
 @media (max-width: 600px) {
   #ad-card { flex-wrap: wrap; justify-content: center; width: 92vw; }
 }
+
+/* Start screen: title on top, button below, poster visible in the middle. */
+#overlay.start { padding: 0; }
+.start .card { min-height: 100%; width: 100%; max-width: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 16px; border-radius: 0; background: none; backdrop-filter: none; text-shadow: 0 2px 8px #000; }
+.start .card .hindi { margin-top: 2vh; }
+.start .card h1 { margin-bottom: auto; }
+.start .card p:not(.hindi) { max-width: 620px; font-size: 13px; }
+.start #start { flex-shrink: 0; margin: 6px 0; }
+.start .song { margin-top: 4px; }

@@ -16,7 +16,12 @@ export function mat(color, options = {}) {
   return materials.get(key);
 }
 
-export const paint = (color) => mat(color, { roughness: 0.28, metalness: 0.35 });
+// Clearcoat adds a lacquer layer over the paint.
+export function paint(color) {
+  const key = `paint${color}`;
+  if (!materials.has(key)) materials.set(key, new THREE.MeshPhysicalMaterial({ color, roughness: 0.5, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.12 }));
+  return materials.get(key);
+}
 export const metal = (color) => mat(color, { roughness: 0.25, metalness: 0.9 });
 export const glow = (color, intensity = 1) => mat(color, { emissive: color, emissiveIntensity: intensity * 1.6 });
 

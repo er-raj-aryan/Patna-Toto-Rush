@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { headlightBeam } from './effects.js';
 import { box, cylinder, sphere, capsule, torus, place, mat, paint, metal, glow, label } from './primitives.js';
 
 const SHIRTS = ['#e5484d', '#3e7bfa', '#f5a623', '#8e4ec6', '#12a594', '#e93d82', '#f4f1e8', '#46a758'];
@@ -29,12 +30,32 @@ export function createPassenger(color) {
   return g;
 }
 
-export function createToto() {
+let shade;
+// Soft contact shadow (ambient occlusion) where rubber meets road.
+function contactShadow(width, depth, x, z, parent) {
+  if (!shade) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const fade = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    fade.addColorStop(0, 'rgba(0,0,0,0.85)');
+    fade.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = fade;
+    g.fillRect(0, 0, 64, 64);
+    shade = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+  }
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), shade);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(x, 0.022, z);
+  parent.add(mesh);
+}
+
+export function createToto({ color = '#0f8a4b', light = true } = {}) {
   const group = new THREE.Group(); // lane position
   const body = new THREE.Group();  // rolls with tilt
   group.add(body);
 
-  const green = paint('#0f8a4b');
+  const green = paint(color);
   const yellow = paint('#ffc41f');
   const dark = mat('#181a20', { roughness: 0.6 });
   const chrome = metal('#d5d9e2');
@@ -83,10 +104,19 @@ export function createToto() {
   body.add(driver);
 
   // Real headlight plus a soft beam on the road
-  const lamp = new THREE.SpotLight('#ffe9a8', 40, 24, 0.5, 0.7, 1.4);
+  const lamp = new THREE.SpotLight('#ffe9a8', 12, 24, 0.5, 0.7, 1.4);
   lamp.position.set(0, 1.1, -1.55);
   lamp.target.position.set(0, 0, -10);
-  group.add(lamp, lamp.target);
+  if (light) {
+    group.add(lamp, lamp.target);
+    for (const x of [-0.3, 0.3]) {
+      const beam = headlightBeam();
+      beam.position.set(x, 1.0, -1.5);
+      group.add(beam);
+    }
+  }
+  for (const [x, z] of [[0, -1.25], [-0.86, 0.85], [0.86, 0.85]]) contactShadow(0.8, 1.2, x, z, group);
+  contactShadow(2.6, 3.4, 0, 0, group);
 
   // Wheels stay on the road while the body rolls.
   const wheels = [[0, -1.25], [-0.86, 0.85], [0.86, 0.85]].map(([x, z]) => {

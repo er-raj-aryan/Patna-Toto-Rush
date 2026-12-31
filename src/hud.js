@@ -17,6 +17,7 @@ export function createHud() {
     showGameOver(reason, score, lost, best, [face, line]) {
       $('touch').hidden = true;
       $('toast').classList.remove('show');
+      $('overlay').classList.remove('start');
       $('title').textContent = `${face} ${line}`;
       $('reason').textContent = reason;
       $('message').textContent = `You banked ₹${score}.${lost ? ` ₹${lost} in fares spilled onto the road.` : ''}`;
@@ -32,6 +33,11 @@ export function createHud() {
       el.classList.add('show');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    },
+    race(secondsLeft, drivers) {
+      const s = Math.max(0, Math.ceil(secondsLeft));
+      const rows = [...drivers].sort((a, b) => b.score - a.score).map((d, i) => `${i + 1}. ${d.name} ₹${d.score}`);
+      $('race').textContent = [`⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, ...rows].join('\n');
     },
     update(game, drop, lyric) {
       $('lyric').textContent = lyric;

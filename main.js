@@ -14,13 +14,20 @@ import { createInput } from './src/input.js';
 import { meme } from './src/memes.js';
 import { createSignal } from './src/signal.js';
 import { adLink } from './src/ads.js';
+import { createRivals } from './src/rivals.js';
+import { chiefMinister, FALLBACK } from './src/official.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { depthOfFieldPass, warmGradePass, createSplashes, createFireworks } from './src/effects.js';
+
+// Optional photographed sky: put a .hdr file in public/ and set e.g. '/sky.hdr'.
+const HDRI = '';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.88;
+renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -28,10 +35,12 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 600);
 
 // Bloom makes lamps and diyas glow. MSAA keeps edges smooth through the composer.
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType }));
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1) }));
 composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.45, 1.0));
+composer.addPass(depthOfFieldPass(camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.5, 1.1));
 composer.addPass(new OutputPass());
+composer.addPass(warmGradePass());
 let fancy = true;
 
 function resize() {
@@ -47,10 +56,32 @@ window.addEventListener('resize', resize);
 resize();
 
 const world = createWorld(scene, renderer);
+if (HDRI) {
+  new HDRLoader().load(HDRI, (texture) => {
+    texture.mapping = THREE.EquirectangularReflectionMapping;
+    scene.environment = scene.background = texture;
+    world.sky.visible = false;
+  });
+}
+const splash = createSplashes(scene);
 const toto = createToto();
 scene.add(toto.group);
 const audio = createAudio();
 const hud = createHud();
+const rivals = createRivals(scene);
+const SHIFT_SECONDS = 180;
+const fireworks = createFireworks(scene);
+let shake = 0;
+// Pop up a meme line. Background chatter never covers an important one.
+let busyUntil = 0;
+function say(kind, info, important = true) {
+  if (!important && performance.now() < busyUntil) return;
+  if (important) busyUntil = performance.now() + 2000;
+  hud.toast(meme(kind), info);
+}
+const officialBoard = (name) => world.setBoard(2, `मुख्यमंत्री, बिहार\n${name}`);
+officialBoard(FALLBACK);
+chiefMinister().then(officialBoard);
 const signal = createSignal();
 const spawner = createSpawner(scene, signal);
 const input = createInput(() => honk());
@@ -129,6 +160,7 @@ function driveSignal(dt) {
 let game;
 function newGame() {
   spawner.reset();
+  rivals.reset();
   toto.setPassengers(0);
   game = {
     running: false,
@@ -143,6 +175,10 @@ function newGame() {
     tilt: createTiltState(),
     warned: 0,
     waiting: false,
+    time: 0,
+    shield: 0,
+    chatterIn: 6,
+    streak: 0,
     redLeft: 0,
   };
   document.body.classList.remove('at-signal');
@@ -178,21 +214,24 @@ function gameOver(reason) {
     best = game.score;
     try { localStorage.setItem('toto-best', String(best)); } catch { /* ignore */ }
   }
-  hud.showGameOver(reason, game.score, game.fare, best, meme('flip'));
+  const place = 1 + rivals.list.filter((r) => r.score > game.score).length;
+  const finished = game.time >= SHIFT_SECONDS;
+  const line = meme(finished ? 'finish' : 'flip');
+  hud.showGameOver(`${reason} You placed ${place} of ${rivals.list.length + 1}.`, game.score, game.fare, best, line);
 }
 
 function handleEvent(ev) {
   if (ev.type === 'stop') {
     const space = CONFIG.maxPassengers - game.passengers;
     const taken = Math.min(space, ev.count);
-    if (taken === 0) return hud.toast(meme('full'));
+    if (taken === 0) return say('full');
     for (let i = 0; i < taken; i++) {
       game.passengers++;
       game.fare += CONFIG.farePerRider * (1 + game.passengers); // multiplier +1x per rider
     }
     toto.setPassengers(game.passengers);
     audio.pickup();
-    hud.toast(meme(game.passengers === CONFIG.maxPassengers ? 'full' : 'pickup'), `+${taken} sawari`);
+    say(game.passengers === CONFIG.maxPassengers ? 'full' : 'pickup', `+${taken} sawari`);
   } else if (ev.type === 'drop') {
     if (!game.passengers) return;
     const earned = game.fare;
@@ -201,21 +240,54 @@ function handleEvent(ev) {
     game.passengers = 0;
     toto.setPassengers(0);
     audio.coin();
-    hud.toast(meme('drop'), `${ev.name}: +₹${earned}`);
+    say('drop', `${ev.name}: +₹${earned}`);
+    fireworks.celebrate();
+    audio.firework();
+  } else if (ev.type === 'coin') {
+    game.score += 2;
+    audio.coinTick();
+  } else if (ev.type === 'nearmiss') {
+    game.streak++;
+    const bonus = 5 * Math.min(5, game.streak);
+    game.score += bonus;
+    say('nearmiss', `+₹${bonus} · streak ${game.streak}`);
   } else if (ev.type === 'boost') {
     game.boost = CONFIG.boostSeconds;
     audio.boost();
-    hud.toast(meme('boost'));
+    say('boost');
+  } else if (ev.type === 'rangdar') {
+    if (game.boost > 0) return say('dodged');
+    // Takes up to ₹60, from fares on board first.
+    const fromFare = Math.min(60, game.fare);
+    const fromBank = Math.min(60 - fromFare, game.score);
+    game.fare -= fromFare;
+    game.score -= fromBank;
+    game.speed *= 0.3;
+    audio.crash();
+    say('rangdar', `-₹${fromFare + fromBank}`);
+  } else if (ev.type === 'dodged') {
+    say('dodged', '', false);
+  } else if (ev.type === 'kinnar') {
+    const gift = Math.min(11, game.score + game.fare);
+    if (game.fare >= gift) game.fare -= gift; else game.score -= gift;
+    game.shield = 10;
+    audio.coin();
+    say('kinnar', `-₹${gift} · 10s no-flip blessing`);
+  } else if (ev.type === 'stolen') {
+    say('rival', `${ev.name} took your riders`, false);
   } else if (ev.type === 'hit') {
     if (game.boost > 0 || game.grace > 0) return;
+    game.streak = 0;
+    shake = 0.45;
+    fireworks.burst((game.x + ev.x) / 2, 1.2, -0.5, '#ffb02e', 40, 4);
     if (ev.kind === 'barricade') {
-      if (game.passengers <= CONFIG.barricadeLimit) return hud.toast(meme('wave'));
+      if (game.passengers <= CONFIG.barricadeLimit) return say('wave');
       const fine = Math.ceil(game.fare / 2);
       game.fare -= fine;
       game.speed *= 0.35;
       game.grace = 1.5;
       audio.crash();
-      hud.toast(meme('challan'), `-₹${fine}`);
+      say('challan', `-₹${fine}`);
     } else {
       // Autos and cows jolt the Toto: lose speed and get a shove that can tip a heavy load.
       const dir = game.x >= ev.x ? 1 : -1;
@@ -223,8 +295,8 @@ function handleEvent(ev) {
       game.vx = dir * 4;
       game.speed *= 0.4;
       game.grace = 1.2;
-      audio.crash();
-      hud.toast(meme(ev.kind));
+      if (ev.kind === 'rival') { audio.bump(); say('rivalbump'); }
+      else { audio.crash(); say(ev.kind); }
     }
   }
 }
@@ -236,7 +308,9 @@ function update(dt) {
   game.hornCooldown = Math.max(0, game.hornCooldown - dt);
 
   const load = game.passengers / CONFIG.maxPassengers;
-  const target = game.boost > 0 ? CONFIG.boostSpeed : CONFIG.baseSpeed - load * CONFIG.loadSlowdown;
+  const throttle = input.throttle();
+  const cruise = (CONFIG.baseSpeed - load * CONFIG.loadSlowdown) * (throttle > 0 ? 1.4 : throttle < 0 ? 0.5 : 1);
+  const target = game.boost > 0 ? CONFIG.boostSpeed : cruise;
   game.speed += (target - game.speed) * Math.min(1, dt * 1.2);
 
   // Heavier Toto answers the steering more slowly.
@@ -249,20 +323,39 @@ function update(dt) {
   }
 
   const atEdge = Math.abs(game.x) >= CONFIG.roadLimit && Math.sign(steer) === Math.sign(game.x);
-  stepTilt(game.tilt, atEdge ? 0 : steer, game.passengers, dt, game.boost > 0);
+  stepTilt(game.tilt, atEdge ? 0 : steer, game.passengers, dt, game.boost > 0 || game.shield > 0);
   if (game.tilt.flipped) return gameOver('The Toto flipped!');
 
   game.warned = Math.max(0, game.warned - dt);
   if (Math.abs(game.tilt.angle) > CONFIG.flipAngle * 0.75 && !game.warned) {
     game.warned = 4;
-    hud.toast(meme('tilt'));
+    say('tilt');
   }
 
   const distance = driveSignal(dt);
   world.update(distance);
   for (const ev of spawner.update(game.waiting ? 0 : dt, distance, game.x, game.passengers)) handleEvent(ev);
 
+  const raceDt = game.waiting ? 0 : dt;
+  game.time += raceDt;
+  game.shield = Math.max(0, game.shield - raceDt);
+  for (const ev of rivals.update(raceDt, distance, game.x, spawner.items())) handleEvent(ev);
+  for (const item of spawner.items()) {
+    if (item.kind === 'auto' && !item.spoke && item.mesh.position.z > -18) {
+      item.spoke = true;
+      if (Math.random() < 0.5) say('autowala', '', false);
+    }
+  }
+  game.chatterIn -= raceDt;
+  if (game.chatterIn <= 0) {
+    game.chatterIn = 14 + Math.random() * 10;
+    say('chatter', '', false);
+  }
+  hud.race(SHIFT_SECONDS - game.time, [{ name: 'आप', score: game.score }, ...rivals.list]);
+  if (game.time >= SHIFT_SECONDS) return gameOver('Shift over!');
+
   toto.group.position.x = game.x;
+  splash(dt, game.speed, game.x);
   toto.animate(dt, distance, game.tilt.angle, game.vx, game.boost > 0);
   audio.engine(game.speed / CONFIG.boostSpeed);
   hud.update(game, spawner.nextDrop(), audio.lyric());
@@ -279,6 +372,7 @@ function watchFrameRate(dt) {
   if (slow > 120) {
     fancy = false;
     world.sun.castShadow = false;
+    world.lowDetail();
     renderer.setPixelRatio(1);
     resize();
   }
@@ -297,7 +391,9 @@ renderer.setAnimationLoop((now) => {
     toto.animate(dt, 0, game.tilt.angle + side * flip * (Math.PI / 2 - Math.abs(game.tilt.angle)), 0, false);
   }
   world.animate(now / 1000);
-  camera.position.set(game.x * 0.55, 4.6, 8.4);
+  fireworks.update(dt);
+  shake = Math.max(0, shake - dt);
+  camera.position.set(game.x * 0.55 + (Math.random() - 0.5) * shake * 0.6, 4.6 + (Math.random() - 0.5) * shake * 0.4, 8.4);
   camera.lookAt(game.x * 0.7, 1.3, -8);
   watchFrameRate(dt);
   if (fancy) composer.render(); else renderer.render(scene, camera);
@@ -305,4 +401,4 @@ renderer.setAnimationLoop((now) => {
 
 document.addEventListener('visibilitychange', () => { last = performance.now(); input.clear(); audio.setHidden(document.hidden); });
 
-if (import.meta.env?.DEV) window.__toto = { get game() { return game; }, spawner, handleEvent, renderer, signal, camera };
+if (import.meta.env?.DEV) window.__toto = { get game() { return game; }, spawner, handleEvent, renderer, signal, camera, rivals };

@@ -1,4 +1,7 @@
 // Every sound is synthesised, so there are no audio files.
+// Your own collision clip: put it in public/sounds/ and set e.g. '/sounds/bump.mp3'.
+const BUMP_SOUND = '';
+
 export function createAudio() {
   let ctx, engineOsc, engineGain, bus, noise, timer, ownSong;
   let step = 0, nextAt = 0, musicOn = true, playing = false;
@@ -142,6 +145,15 @@ export function createAudio() {
     coin() { tone(988, 0.1, { type: 'sine', volume: 0.2 }); tone(1319, 0.35, { type: 'sine', volume: 0.2, delay: 0.09 }); },
     pickup() { tone(523, 0.12, { type: 'triangle', volume: 0.2, to: 784 }); },
     boost() { tone(220, 0.6, { type: 'sawtooth', volume: 0.1, to: 880 }); },
+    bump() {
+      if (BUMP_SOUND) return void new Audio(BUMP_SOUND).play().catch(() => {});
+      // Cartoon "boing", then two cross horns.
+      tone(420, 0.3, { type: 'triangle', volume: 0.3, to: 90 });
+      tone(180, 0.25, { type: 'sine', volume: 0.3, delay: 0.12, to: 520 });
+      for (const delay of [0.4, 0.55]) tone(311, 0.1, { volume: 0.14, delay });
+    },
+    coinTick() { tone(1568, 0.08, { type: 'sine', volume: 0.15 }); },
+    firework() { for (let i = 0; i < 3; i++) tone(900 - i * 120, 0.3, { type: 'triangle', volume: 0.08, delay: i * 0.16, to: 120 }); },
     crash() { tone(160, 0.35, { type: 'sawtooth', volume: 0.2, to: 40 }); },
   };
 }

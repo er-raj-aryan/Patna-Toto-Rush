@@ -36,23 +36,23 @@ function makeDrop(name) {
   g.add(sign);
 
   if (name === 'Golghar') { // the beehive granary with its spiral stair
-    sphere(4, mat('#e8dcc2'), 13, 0, 0, g).scale.y = 1.35;
+    sphere(4, mat('#e8dcc2'), 27, 0, 0, g).scale.y = 1.35;
     for (let i = 0; i < 28; i++) {
       const a = i * 0.34, h = i * 0.18;
       const r = 4.05 * Math.sqrt(Math.max(0.05, 1 - (h / 5.4) ** 2));
-      box(0.6, 0.18, 0.6, mat('#9b7b55'), 13 + Math.cos(a) * r, h + 0.3, Math.sin(a) * r, g);
+      box(0.6, 0.18, 0.6, mat('#9b7b55'), 27 + Math.cos(a) * r, h + 0.3, Math.sin(a) * r, g);
     }
   } else if (name === 'NIT Ghat') { // steps down to the river with a boat
-    for (let i = 0; i < 5; i++) box(1.1, 0.3, 9, mat('#d8a47f'), -7.8 - i * 1.1, -0.1 - i * 0.25, 0, g);
-    box(1.6, 0.4, 3.6, mat('#7a4a2a'), -15, -0.9, 0, g);
-    cylinder(0.06, 0.06, 2.4, mat('#4a3020'), -15, 0.4, 0, g);
-    box(0.08, 1.1, 1.3, mat('#ff8a3d'), -15, 1, 0.7, g);
+    for (let i = 0; i < 5; i++) box(1.1, 0.3, 9, mat('#d8a47f'), -13.8 - i * 1.1, -0.1 - i * 0.25, 0, g);
+    box(1.6, 0.4, 3.6, mat('#7a4a2a'), -21, -0.9, 0, g);
+    cylinder(0.06, 0.06, 2.4, mat('#4a3020'), -21, 0.4, 0, g);
+    box(0.08, 1.1, 1.3, mat('#ff8a3d'), -21, 1, 0.7, g);
   } else { // station building with arches and a clock
-    box(6, 4.5, 8, mat('#b8453a'), 12, 2.25, 0, g);
-    for (const z of [-2.6, 0, 2.6]) box(0.1, 2.4, 1.6, mat('#3a1f2a'), 8.96, 1.2, z, g);
-    box(6.4, 0.4, 8.4, mat('#f0e6d2'), 12, 4.7, 0, g);
-    box(2, 1.8, 2, mat('#b8453a'), 12, 5.8, 0, g);
-    sphere(0.55, glow('#fff3c4'), 10.9, 5.8, 0, g);
+    box(6, 4.5, 8, mat('#b8453a'), 26, 2.25, 0, g);
+    for (const z of [-2.6, 0, 2.6]) box(0.1, 2.4, 1.6, mat('#3a1f2a'), 22.96, 1.2, z, g);
+    box(6.4, 0.4, 8.4, mat('#f0e6d2'), 26, 4.7, 0, g);
+    box(2, 1.8, 2, mat('#b8453a'), 26, 5.8, 0, g);
+    sphere(0.55, glow('#fff3c4'), 24.9, 5.8, 0, g);
   }
   return { mesh: g, type: 'drop', name, halfX: 6, halfZ: 2.5 };
 }
@@ -106,6 +106,47 @@ function makeBarricade() {
   return { mesh: g, type: 'hit', kind: 'barricade', halfX: 1.2, halfZ: 0.3 };
 }
 
+// Cartoon goon with a toy-like pistol. Steer around him.
+function makeRangdar() {
+  const g = new THREE.Group();
+  const man = createPassenger('#26262e');
+  man.scale.setScalar(1.7);
+  man.position.y = 0.7;
+  man.rotation.y = Math.PI;
+  g.add(man);
+  box(0.5, 0.1, 0.06, mat('#050505'), 0, 1.97, 0.33, g); // dark glasses
+  box(0.16, 0.16, 0.6, metal('#33343a'), 0.55, 1.2, 0.45, g);
+  box(0.14, 0.3, 0.16, mat('#2a1c12'), 0.55, 1.02, 0.25, g);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.45), label('रंगदार', { height: 144, background: '#111111', color: '#ff5a4d' }));
+  sign.position.set(0, 2.6, 0);
+  g.add(sign);
+  return { mesh: g, type: 'rangdar', halfX: 0.6, halfZ: 0.5 };
+}
+
+// Kinnar didi offers a blessing for a small badhai.
+function makeKinnar() {
+  const g = new THREE.Group();
+  const didi = createPassenger('#d81b72');
+  didi.scale.setScalar(1.6);
+  didi.position.y = 0.65;
+  didi.rotation.y = Math.PI;
+  g.add(didi);
+  cylinder(0.28, 0.6, 0.9, paint('#d81b72'), 0, 0.5, 0, g);
+  torus(0.3, 0.05, metal('#ffd23f'), 0, 2.15, 0, g).rotation.x = Math.PI / 2;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2, 0.45), label('आशीर्वाद ₹11', { height: 112, background: '#6b1457', color: '#ffe08a' }));
+  sign.position.set(0, 2.65, 0);
+  g.add(sign);
+  return { mesh: g, type: 'kinnar', halfX: 0.6, halfZ: 0.5 };
+}
+
+function makeCoin() {
+  const g = new THREE.Group();
+  const coin = cylinder(0.42, 0.42, 0.1, glow('#ffc21a', 0.9), 0, 0.9, 0, g);
+  coin.rotation.x = Math.PI / 2;
+  torus(0.3, 0.035, metal('#fff0a8'), 0, 0.9, 0.06, g);
+  return { mesh: g, type: 'coin', halfX: 0.5, halfZ: 0.4 };
+}
+
 function makeBoost() {
   const g = new THREE.Group();
   sphere(0.55, glow('#ff8a1f', 1.3), 0, 1.1, 0, g);
@@ -115,7 +156,7 @@ function makeBoost() {
 
 export function createSpawner(scene, signal) {
   let items = [];
-  let timers, dropIndex, time;
+  let timers, dropIndex, time, signalsLeft;
 
   function add(item, x, z = SPAWN_Z) {
     item.mesh.position.set(x, 0, z);
@@ -136,7 +177,8 @@ export function createSpawner(scene, signal) {
   function reset() {
     items.forEach(remove);
     items = [];
-    timers = { stop: 0, hit: 4, drop: 13, boost: 9, signal: 20 }; // seconds until next spawn
+    timers = { stop: 0, hit: 4, drop: 13, boost: 9, signal: 28 + Math.random() * 20, rangdar: 40 + Math.random() * 25, kinnar: 65 + Math.random() * 30, coin: 6 };
+    signalsLeft = 2; // seconds until next spawn
     dropIndex = 0;
     time = 0;
     add(makeStop(), 0, -35);
@@ -146,15 +188,30 @@ export function createSpawner(scene, signal) {
   const crowded = () => items.some((i) => Math.abs(i.mesh.position.z - SPAWN_Z) < 14);
 
   function spawn() {
+    if (timers.coin <= 0 && !crowded()) {
+      const lane = pick(CONFIG.lanes);
+      for (let i = 0; i < 5; i++) add(makeCoin(), lane, SPAWN_Z + i * 2.4);
+      timers.coin = 9 + Math.random() * 6;
+      return;
+    }
     // Keep landmark arches from standing in front of the billboard.
     const dropNear = items.some((i) => i.type === 'drop' && i.mesh.position.z < -115);
-    if (timers.signal <= 0 && !dropNear && !items.some((i) => i.type === 'signal')) {
+    if (timers.signal <= 0 && signalsLeft > 0 && !dropNear && !items.some((i) => i.type === 'signal')) {
       if (crowded()) return;
       signal.next();
       signal.setLight('green');
       add({ mesh: signal.mesh, type: 'signal', halfX: -10, halfZ: 0 }, 0);
-      timers.signal = 40;
+      signalsLeft--;
+      timers.signal = 75 + Math.random() * 40;
       timers.drop = Math.max(timers.drop, 3);
+    } else if (timers.rangdar <= 0) {
+      if (crowded()) return;
+      add(makeRangdar(), pick(CONFIG.lanes));
+      timers.rangdar = 60 + Math.random() * 30;
+    } else if (timers.kinnar <= 0) {
+      if (crowded()) return;
+      add(makeKinnar(), pick(CONFIG.lanes));
+      timers.kinnar = 80 + Math.random() * 30;
     } else if (timers.drop <= 0) {
       if (crowded()) return;
       add(makeDrop(STOP_NAMES[dropIndex++ % STOP_NAMES.length]), 0);
@@ -185,8 +242,10 @@ export function createSpawner(scene, signal) {
 
   return {
     reset,
+    items: () => items,
+    force(kind) { timers[kind] = 0; },
     signalItem: () => items.find((i) => i.type === 'signal'),
-    forceSignal() { timers.signal = 0; },
+    forceSignal() { timers.signal = 0; signalsLeft = Math.max(1, signalsLeft); },
     update(dt, distance, playerX) {
       time += dt;
       for (const k in timers) timers[k] -= dt;
@@ -203,14 +262,23 @@ export function createSpawner(scene, signal) {
           item.push *= Math.exp(-dt * 3);
           if (item.kind !== 'cow') p.x = THREE.MathUtils.clamp(p.x, -4.2, 4.2);
         }
-        if (item.type === 'boost') item.mesh.rotation.y += dt * 3;
+        if (item.type === 'boost' || item.type === 'coin') item.mesh.rotation.y += dt * 3;
 
         const touching = Math.abs(p.z) < item.halfZ + 1.3 && Math.abs(p.x - playerX) < item.halfX + 0.65;
         if (touching && !item.used) {
           item.used = true;
           events.push({ type: item.type, kind: item.kind, name: item.name, count: item.count, x: p.x });
-          if (item.type === 'boost') { remove(item); return false; }
+          if (item.type === 'boost' || item.type === 'coin') { remove(item); return false; }
           item.mesh.userData.riders?.forEach((r) => { r.visible = false; });
+        }
+        // Scraping past something without touching it pays a bonus.
+        if (item.type === 'hit' && !item.used && !item.judged && p.z > item.halfZ + 1.3) {
+          item.judged = true;
+          if (Math.abs(p.x - playerX) < item.halfX + 1.5) events.push({ type: 'nearmiss' });
+        }
+        if (item.type === 'rangdar' && !item.used && p.z > 2.5) {
+          item.used = true;
+          events.push({ type: 'dodged' });
         }
         if (p.z > 14) { remove(item); return false; }
         return true;

@@ -27,6 +27,7 @@
       <div class="label">Balance <span id="tilt-text">0°</span></div>
       <div id="tilt-bar"><div id="tilt-needle"></div></div>
     </div>
+    <div id="race" class="panel"></div>
     <div id="next-drop"></div>
     <div id="toast" role="status"><span id="meme-face"></span><div><div id="meme-line"></div><div id="meme-meaning"></div></div></div>
     <div id="lyric"></div>
@@ -43,15 +44,17 @@
     <button id="btn-left" aria-label="Steer left">◀</button>
     <button id="btn-horn" aria-label="Horn">📣</button>
     <button id="btn-right" aria-label="Steer right">▶</button>
+    <button id="btn-brake" aria-label="Brake">⏬</button>
+    <button id="btn-gas" aria-label="Accelerate">⏫</button>
   </div>
 
-  <div id="overlay">
+  <div id="overlay" class="start">
     <div class="card">
       <p class="hindi">पटना टोटो रश</p>
       <h1 id="title">Patna Toto Rush</h1>
       <p id="reason"></p>
-      <p id="message">Pick up riders on green zones. Drop them at Golghar, NIT Ghat or Patna Junction to bank their fare. More riders pay more, but tip easier.</p>
-      <p class="keys">← → or A D to steer · Space for horn · M for music · Ease off the turn when the balance bar turns red</p>
+      <p id="message">Race two other totos in a 3 minute shift. Grab ₹ coins and shave past traffic for bonuses. Pick up on green zones. Drop them at Golghar, NIT Ghat or Patna Junction to bank their fare. More riders pay more, but tip easier.</p>
+      <p class="keys">← → or A D to steer · ↑ ↓ or W S to speed up and brake · Space for horn · M for music · Ease off the turn when the balance bar turns red</p>
       <p id="best"></p>
       <button id="start">चलऽ! Start driving</button>
       <label class="song">Play my own song instead<input id="song" type="file" accept="audio/*" /></label>
